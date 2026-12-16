@@ -9,12 +9,13 @@ pkg install -y curl termux-api jq
 
 echo "[2/3] Installing battery command..."
 mkdir -p "$PREFIX/bin"
-curl -fL "$RAW_BASE/termux/battery" -o "$PREFIX/bin/battery"
+curl -fL "$RAW_BASE/termux/battery?v=1.2.0" -o "$PREFIX/bin/battery"
 chmod 700 "$PREFIX/bin/battery"
 
 echo "[3/3] Checking installation..."
 if command -v battery >/dev/null 2>&1; then
-  echo "Battery command installed."
+  echo "Battery command installed at: $PREFIX/bin/battery"
+  "$PREFIX/bin/battery" version
 else
   echo "Installed to $PREFIX/bin/battery"
 fi
