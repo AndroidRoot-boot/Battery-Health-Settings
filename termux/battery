@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -u
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 POWER_SUPPLY="/sys/class/power_supply"
 
 usage() {
@@ -15,6 +15,7 @@ Usage:
   battery capacity        Show full-charge/design capacity when exposed
   battery performance     Show peak performance availability
   battery optimized       Show optimized charging availability
+  battery debug           Show readable battery sysfs fields
   battery help            Show this help
   battery version         Show version
 
@@ -94,7 +95,7 @@ show_summary() {
 }
 
 show_info() {
-  local label="${1:-}" current counter cycles temp
+  local label="${1:-}" current avg_current counter cycles voltage power charge energy
   show_summary || return 1
   echo
   echo "Battery capacity"
@@ -102,7 +103,11 @@ show_info() {
   current="$(find_value current_now || true)"
   counter="$(find_value charge_counter || true)"
   cycles="$(find_value cycle_count || true)"
-  temp="$(find_value temp || true)"
+  avg_current="$(find_value current_avg || true)"
+  voltage="$(find_value voltage_now || true)"
+  power="$(find_value power_now || true)"
+  charge="$(find_value charge_now || true)"
+  energy="$(find_value energy_now || true)"
   echo
   echo "Additional battery data"
   if [[ "$current" =~ ^-?[0-9]+$ ]]; then
@@ -115,6 +120,11 @@ show_info() {
   else
     echo "  Charge counter: Unavailable"
   fi
+  if [[ "$avg_current" =~ ^-?[0-9]+$ ]]; then echo "  Average current: $(( avg_current / 1000 )) mA"; else echo "  Average current: Unavailable"; fi
+  if [[ "$voltage" =~ ^[0-9]+$ ]]; then echo "  Instant voltage: $(( voltage / 1000 )) mV"; else echo "  Instant voltage: Unavailable"; fi
+  if [[ "$power" =~ ^[0-9]+$ ]]; then echo "  Instant power: $(( power / 1000 )) mW"; else echo "  Instant power: Unavailable"; fi
+  if [[ "$charge" =~ ^[0-9]+$ ]]; then echo "  Current charge: $charge µAh"; else echo "  Current charge: Unavailable"; fi
+  if [[ "$energy" =~ ^[0-9]+$ ]]; then echo "  Current energy: $energy µWh"; else echo "  Current energy: Unavailable"; fi
   echo "  Cycle count: ${cycles:-Unavailable}"
   echo
   echo "Battery features"
@@ -147,6 +157,13 @@ case "${1:-}" in
   capacity )
     echo "Battery capacity"
     format_capacity
+    ;;
+  debug )
+    echo "Readable Android power-supply fields:"
+    for key in capacity status health temp voltage_now current_now current_avg charge_counter charge_now charge_full charge_full_design energy_now energy_full energy_full_design cycle_count power_now; do
+      value="$(find_value "$key" || true)"
+      printf "  %-20s %s\\n" "$key" "${value:-Unavailable}"
+    done
     ;;
   performance )
     echo "Peak performance: Unavailable (no standard Android status interface)"
