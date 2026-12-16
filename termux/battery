@@ -1,0 +1,108 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+
+VERSION="1.0.0"
+
+usage() {
+  cat <<'EOF'
+Battery Health Settings — Termux command
+
+Usage:
+  battery                 Show battery summary
+  battery info            Show detailed battery information
+  battery info -l UID1000 Show the requested UID1000 diagnostic view
+  battery capacity        Show maximum capacity availability
+  battery performance     Show peak performance availability
+  battery optimized       Show optimized charging availability
+  battery help            Show this help
+  battery version         Show version
+
+Data comes from Termux:API. Unsupported firmware values are shown as
+Unavailable; this command never invents battery-health percentages.
+EOF
+}
+
+need_api() {
+  if ! command -v termux-battery-status >/dev/null 2>&1; then
+    echo "Termux:API command not found."
+    echo "Install it with: pkg install termux-api"
+    echo "Also install the Termux:API Android app from the same trusted source as Termux."
+    return 1
+  fi
+}
+
+battery_json() {
+  need_api || return 1
+  termux-battery-status
+}
+
+show_summary() {
+  local data
+  data="$(battery_json)" || return 1
+  if command -v jq >/dev/null 2>&1; then
+    printf '%s\n' "$data" | jq -r '
+      "Battery status",
+      "  Charge: " + ((.percentage // "Unavailable")|tostring) + (if .percentage == null then "" else "%" end),
+      "  State: " + ((.status // "Unavailable")|tostring),
+      "  Plugged: " + ((.plugged // "Unavailable")|tostring),
+      "  Health: " + ((.health // "Unavailable")|tostring),
+      "  Temperature: " + ((.temperature // "Unavailable")|tostring) + (if .temperature == null then "" else " °C" end),
+      "  Voltage: " + ((.voltage // "Unavailable")|tostring) + (if .voltage == null then "" else " mV" end),
+      "  Technology: " + ((.technology // "Unavailable")|tostring)
+    '
+  else
+    printf '%s\n' "$data"
+    echo "Tip: install jq for a formatted summary: pkg install jq"
+  fi
+}
+
+show_info() {
+  local label="${1:-}"
+  show_summary || return 1
+  echo
+  echo "Battery health details"
+  echo "  Maximum capacity: Unavailable (not exposed by standard Termux:API)"
+  echo "  Peak performance: Unavailable (firmware interface not detected)"
+  echo "  Optimized charging: Unavailable (firmware control interface not detected)"
+  if [ "$label" = "UID1000" ]; then
+    echo
+    echo "Diagnostic view: UID1000 (Android system UID)"
+    echo "  Requested display mode: UID1000"
+    echo "  Actual process UID: $(id -u)"
+    echo "  Note: this command does NOT become UID1000 or gain system privileges."
+  fi
+}
+
+case "${1:-}" in
+  "" ) show_summary ;;
+  help|-h|--help ) usage ;;
+  version|-v|--version ) echo "battery $VERSION" ;;
+  info )
+    if [ "${2:-}" = "-l" ] && [ "${3:-}" = "UID1000" ]; then
+      show_info "UID1000"
+    elif [ -z "${2:-}" ]; then
+      show_info
+    else
+      echo "Unknown info option: ${2:-}"
+      usage
+      exit 2
+    fi
+    ;;
+  capacity )
+    echo "Maximum capacity: Unavailable"
+    echo "This value needs a reliable battery capacity source from the device firmware."
+    ;;
+  performance )
+    echo "Peak performance: Unavailable"
+    echo "This device has not exposed a supported peak-performance status interface."
+    ;;
+  optimized )
+    echo "Optimized charging: Unavailable"
+    echo "No supported charging-control interface has been configured."
+    ;;
+  * )
+    echo "Unknown command: $1"
+    usage
+    exit 2
+    ;;
+esac
