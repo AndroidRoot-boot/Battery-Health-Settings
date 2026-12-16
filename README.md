@@ -23,3 +23,12 @@ Open this project in Android Studio and build the `app` module. The project uses
 ## Device notes
 
 Target device: TECLAST P30T ROW, Android 16, Unisoc T606. Device-specific battery health and charging controls must be verified on the actual firmware.
+
+
+## Termux command
+
+A Termux command named `battery` is available in `termux/battery`. For local installation from a cloned repository, see [termux/README.md](termux/README.md).
+
+The command reads battery values through Termux:API. The requested `battery info -l UID1000` mode is diagnostic output only; it does not run as Android system UID 1000 or bypass permissions.
+
+A direct `pkg install battery` requires a built and published Termux APT package repository. This project is not yet published in the official Termux package repository.
