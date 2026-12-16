@@ -1,7 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -u
 
-VERSION="1.0.0"
+VERSION="1.1.0"
+POWER_SUPPLY="/sys/class/power_supply"
 
 usage() {
   cat <<'EOF'
@@ -10,23 +11,23 @@ Battery Health Settings — Termux command
 Usage:
   battery                 Show battery summary
   battery info            Show detailed battery information
-  battery info -l UID1000 Show the requested UID1000 diagnostic view
-  battery capacity        Show maximum capacity availability
+  battery info -l UID1000 Show UID1000 diagnostic view
+  battery capacity        Show full-charge/design capacity when exposed
   battery performance     Show peak performance availability
   battery optimized       Show optimized charging availability
   battery help            Show this help
   battery version         Show version
 
-Data comes from Termux:API. Unsupported firmware values are shown as
-Unavailable; this command never invents battery-health percentages.
+Values are read from Termux:API and readable Android power-supply files.
+Unavailable means Android/firmware does not expose that value to this app.
 EOF
 }
 
 need_api() {
   if ! command -v termux-battery-status >/dev/null 2>&1; then
     echo "Termux:API command not found."
-    echo "Install it with: pkg install termux-api"
-    echo "Also install the Termux:API Android app from the same trusted source as Termux."
+    echo "Install with: pkg install termux-api"
+    echo "Also install the Termux:API Android companion app."
     return 1
   fi
 }
@@ -34,6 +35,42 @@ need_api() {
 battery_json() {
   need_api || return 1
   termux-battery-status
+}
+
+find_value() {
+  local name="$1" file value
+  for file in "$POWER_SUPPLY"/battery/"$name" "$POWER_SUPPLY"/*/"$name"; do
+    [ -r "$file" ] || continue
+    value="$(cat "$file" 2>/dev/null)" || continue
+    [ -n "$value" ] || continue
+    printf '%s' "$value"
+    return 0
+  done
+  return 1
+}
+
+format_capacity() {
+  local full design unit="µAh" pct
+  full="$(find_value charge_full || true)"
+  design="$(find_value charge_full_design || true)"
+  if [ -z "$full" ]; then
+    full="$(find_value energy_full || true)"; unit="µWh"
+    design="$(find_value energy_full_design || true)"
+  fi
+  if [[ "$full" =~ ^[0-9]+$ ]]; then
+    if [[ "$design" =~ ^[0-9]+$ ]] && [ "$design" -gt 0 ]; then
+      pct=$(( full * 100 / design ))
+      printf '  Maximum capacity: %s %s (about %s%% of design capacity)\n' "$full" "$unit" "$pct"
+      printf '  Design capacity: %s %s\n' "$design" "$unit"
+    else
+      printf '  Maximum capacity: %s %s\n' "$full" "$unit"
+      echo "  Battery health percentage: Unavailable (design capacity not exposed)"
+    fi
+  else
+    echo "  Maximum capacity: Unavailable (not exposed by firmware)"
+    echo "  Design capacity: Unavailable"
+    echo "  Battery health percentage: Unavailable"
+  fi
 }
 
 show_summary() {
@@ -57,13 +94,32 @@ show_summary() {
 }
 
 show_info() {
-  local label="${1:-}"
+  local label="${1:-}" current counter cycles temp
   show_summary || return 1
   echo
-  echo "Battery health details"
-  echo "  Maximum capacity: Unavailable (not exposed by standard Termux:API)"
-  echo "  Peak performance: Unavailable (firmware interface not detected)"
-  echo "  Optimized charging: Unavailable (firmware control interface not detected)"
+  echo "Battery capacity"
+  format_capacity
+  current="$(find_value current_now || true)"
+  counter="$(find_value charge_counter || true)"
+  cycles="$(find_value cycle_count || true)"
+  temp="$(find_value temp || true)"
+  echo
+  echo "Additional battery data"
+  if [[ "$current" =~ ^-?[0-9]+$ ]]; then
+    echo "  Current: $(( current / 1000 )) mA (raw Android value converted from µA)"
+  else
+    echo "  Current: Unavailable"
+  fi
+  if [[ "$counter" =~ ^[0-9]+$ ]]; then
+    echo "  Charge counter: $counter µAh"
+  else
+    echo "  Charge counter: Unavailable"
+  fi
+  echo "  Cycle count: ${cycles:-Unavailable}"
+  echo
+  echo "Battery features"
+  echo "  Peak performance: Unavailable (no standard Android status interface)"
+  echo "  Optimized charging: Unavailable (no readable supported status interface)"
   if [ "$label" = "UID1000" ]; then
     echo
     echo "Diagnostic view: UID1000 (Android system UID)"
@@ -89,16 +145,14 @@ case "${1:-}" in
     fi
     ;;
   capacity )
-    echo "Maximum capacity: Unavailable"
-    echo "This value needs a reliable battery capacity source from the device firmware."
+    echo "Battery capacity"
+    format_capacity
     ;;
   performance )
-    echo "Peak performance: Unavailable"
-    echo "This device has not exposed a supported peak-performance status interface."
+    echo "Peak performance: Unavailable (no standard Android status interface)"
     ;;
   optimized )
-    echo "Optimized charging: Unavailable"
-    echo "No supported charging-control interface has been configured."
+    echo "Optimized charging: Unavailable (no readable supported status interface)"
     ;;
   * )
     echo "Unknown command: $1"
