@@ -1,0 +1,26 @@
+/* Visual reference for a future web preview.
+   CSS cannot modify Android system Settings. */
+:root {
+  color-scheme: light;
+  --battery-bg: #f4f6fa;
+  --battery-card: #ffffff;
+  --battery-text: #172033;
+  --battery-muted: #647084;
+}
+body {
+  margin: 0;
+  padding: 24px;
+  background: var(--battery-bg);
+  color: var(--battery-text);
+  font-family: system-ui, sans-serif;
+}
+.battery-card {
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 16px;
+  background: var(--battery-card);
+}
+.battery-label {
+  color: var(--battery-muted);
+  font-size: 0.9rem;
+}
